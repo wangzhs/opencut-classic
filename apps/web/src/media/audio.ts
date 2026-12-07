@@ -1,3 +1,4 @@
+import { muteSampleSpans } from "@/transcription/keyword-mute/audio";
 import type {
 	AudioElement,
 	VideoElement,
@@ -832,6 +833,13 @@ function mixAudioChannels({
 
 	const outputStartSample = Math.floor(startTime * sampleRate);
 	const renderedLength = Math.ceil(elementDuration * sampleRate);
+	const muteSpans = muteSampleSpans(
+		element.timelineElement.keywordMuteRanges,
+		element.trimStart,
+		getSourceTimeAtClipTime({ clipTime: 1, retime: element.retime }),
+		sampleRate,
+		renderedLength,
+	);
 
 	const outputChannels = 2;
 	for (let channel = 0; channel < outputChannels; channel++) {
@@ -839,7 +847,12 @@ function mixAudioChannels({
 		const sourceChannel = Math.min(channel, buffer.numberOfChannels - 1);
 		const sourceData = buffer.getChannelData(sourceChannel);
 
+		let span = 0;
 		for (let i = 0; i < renderedLength; i++) {
+			if (span < muteSpans.length && i === muteSpans[span][0]) {
+				i = muteSpans[span++][1] - 1;
+				continue;
+			}
 			const outputIndex = outputStartSample + i;
 			if (outputIndex >= outputLength) break;
 

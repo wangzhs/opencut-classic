@@ -1,3 +1,4 @@
+import { silenceBuffer } from "@/transcription/keyword-mute/audio";
 import type { EditorCore } from "@/core";
 import { TICKS_PER_SECOND } from "@/wasm";
 import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
@@ -282,6 +283,7 @@ export class AudioManager {
 			if (timelineTime >= clipEnd) break;
 
 			const node = audioContext.createBufferSource();
+			silenceBuffer(buffer, clip.timelineElement.keywordMuteRanges, timestamp);
 			node.buffer = buffer;
 			if (clip.retime) {
 				node.playbackRate.value = clampRetimeRate({ rate: clip.retime.rate });
@@ -555,7 +557,7 @@ export class AudioManager {
 				return null;
 			}
 
-			return await renderRetimedBuffer({
+			const rendered = await renderRetimedBuffer({
 				audioContext,
 				sourceBuffer: decodedBuffer,
 				trimStart: clip.trimStart,
@@ -563,6 +565,13 @@ export class AudioManager {
 				retime: clip.retime,
 				maintainPitch: clip.retime?.maintainPitch === true,
 			});
+			silenceBuffer(
+				rendered,
+				clip.timelineElement.keywordMuteRanges,
+				clip.trimStart,
+				clampRetimeRate({ rate: clip.retime?.rate ?? 1 }),
+			);
+			return rendered;
 		})();
 
 		this.preparedClipBuffers.set(cacheKey, promise);

@@ -9,6 +9,7 @@ export interface TranscriptionSegment {
 }
 
 export interface TranscriptionResult {
+	words?: boolean;
 	text: string;
 	segments: TranscriptionSegment[];
 	language: string;

@@ -85,6 +85,7 @@ export interface RetimeConfig {
 }
 
 interface BaseAudioElement extends BaseTimelineElement {
+	keywordMuteRanges?: [number, number][];
 	type: "audio";
 	buffer?: AudioBuffer;
 	retime?: RetimeConfig;
@@ -115,6 +116,8 @@ interface BaseTimelineElement {
 }
 
 export interface VideoElement extends BaseTimelineElement {
+	/** Sorted, merged half-open intervals in source-media seconds. */
+	keywordMuteRanges?: [number, number][];
 	type: "video";
 	mediaId: string;
 	isSourceAudioEnabled?: boolean;

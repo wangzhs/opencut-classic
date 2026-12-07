@@ -12,20 +12,23 @@ import type { WorkerMessage, WorkerResponse } from "./worker";
 
 type ProgressCallback = (progress: TranscriptionProgress) => void;
 
-class TranscriptionService {
+export class TranscriptionService {
 	private worker: Worker | null = null;
 	private currentModelId: TranscriptionModelId | null = null;
 	private isInitialized = false;
 	private isInitializing = false;
+	private readonly pending = new Set<(error: Error) => void>();
 
 	async transcribe({
 		audioData,
 		language = "auto",
+		wordTimestamps = false,
 		modelId = DEFAULT_TRANSCRIPTION_MODEL,
 		onProgress,
 	}: {
 		audioData: Float32Array;
 		language?: TranscriptionLanguage;
+		wordTimestamps?: boolean;
 		modelId?: TranscriptionModelId;
 		onProgress?: ProgressCallback;
 	}): Promise<TranscriptionResult> {
@@ -37,6 +40,7 @@ class TranscriptionService {
 				return;
 			}
 
+			this.pending.add(reject);
 			const handleMessage = (event: MessageEvent<WorkerResponse>) => {
 				const response = event.data;
 
@@ -50,20 +54,24 @@ class TranscriptionService {
 						break;
 
 					case "transcribe-complete":
+						this.pending.delete(reject);
 						this.worker?.removeEventListener("message", handleMessage);
 						resolve({
 							text: response.text,
 							segments: response.segments,
+							words: response.words,
 							language,
 						});
 						break;
 
 					case "transcribe-error":
+						this.pending.delete(reject);
 						this.worker?.removeEventListener("message", handleMessage);
 						reject(new Error(response.error));
 						break;
 
 					case "cancelled":
+						this.pending.delete(reject);
 						this.worker?.removeEventListener("message", handleMessage);
 						reject(new Error("Transcription cancelled"));
 						break;
@@ -75,6 +83,7 @@ class TranscriptionService {
 			this.worker.postMessage({
 				type: "transcribe",
 				audio: audioData,
+				wordTimestamps,
 				language,
 			} satisfies WorkerMessage);
 		});
@@ -115,12 +124,15 @@ class TranscriptionService {
 			type: "module",
 		});
 
+		this.worker.onerror = (event) =>
+			this.terminate(new Error(event.message || "识别线程异常退出"));
 		return new Promise((resolve, reject) => {
 			if (!this.worker) {
 				reject(new Error("Failed to create worker"));
 				return;
 			}
 
+			this.pending.add(reject);
 			const handleMessage = (event: MessageEvent<WorkerResponse>) => {
 				const response = event.data;
 
@@ -134,6 +146,7 @@ class TranscriptionService {
 						break;
 
 					case "init-complete":
+						this.pending.delete(reject);
 						this.worker?.removeEventListener("message", handleMessage);
 						this.isInitialized = true;
 						this.isInitializing = false;
@@ -142,6 +155,7 @@ class TranscriptionService {
 						break;
 
 					case "init-error":
+						this.pending.delete(reject);
 						this.worker?.removeEventListener("message", handleMessage);
 						this.isInitializing = false;
 						this.terminate();
@@ -174,7 +188,9 @@ class TranscriptionService {
 		});
 	}
 
-	terminate() {
+	terminate(error = new Error("识别已停止")) {
+		for (const reject of this.pending) reject(error);
+		this.pending.clear();
 		this.worker?.terminate();
 		this.worker = null;
 		this.isInitialized = false;

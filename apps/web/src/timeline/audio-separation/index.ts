@@ -81,6 +81,7 @@ export function buildSeparatedAudioElement({
 		type: "audio",
 		sourceType: "upload",
 		mediaId: sourceElement.mediaId,
+		...(sourceElement.keywordMuteRanges && { keywordMuteRanges: sourceElement.keywordMuteRanges }),
 		name: sourceElement.name,
 		duration: sourceElement.duration,
 		startTime: sourceElement.startTime,

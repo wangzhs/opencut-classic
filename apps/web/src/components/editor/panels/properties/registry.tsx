@@ -1,3 +1,4 @@
+import { KeywordMutePanel } from "@/transcription/keyword-mute/panel";
 import type { ReactNode } from "react";
 import type {
 	EffectElement,
@@ -117,20 +118,32 @@ function buildBlendingTab({
 
 function buildAudioTab({
 	element,
+	asset,
 }: {
 	element: AudioElement | VideoElement;
+	asset?: MediaAsset;
 }): PropertiesTabDef {
 	return {
 		id: "audio",
 		label: "Audio",
 		icon: <HugeiconsIcon icon={MusicNote03Icon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={AUDIO_PARAM_KEYS}
-				sectionKey="audio"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={AUDIO_PARAM_KEYS}
+					sectionKey="audio"
+				/>
+				{element.type === "video" && element.isSourceAudioEnabled !== false && asset && (
+					<KeywordMutePanel
+						key={element.id + asset.id}
+						element={element}
+						asset={asset}
+						trackId={trackId}
+					/>
+				)}
+			</>
 		),
 	};
 }
@@ -247,7 +260,7 @@ function getVideoConfig({
 		defaultTab: "transform",
 		tabs: [
 			buildTransformTab({ element }),
-			...(showAudioTab ? [buildAudioTab({ element })] : []),
+			...(showAudioTab ? [buildAudioTab({ element, asset: mediaAsset })] : []),
 			buildSpeedTab({ element }),
 			buildBlendingTab({ element }),
 			buildMasksTab({ element }),
